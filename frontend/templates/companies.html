@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Support Assistant - Companies</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <script src="/static/api.js" defer></script>
+</head>
+<body class="bg-gray-50">
+  <div class="min-h-screen flex flex-col">
+    <!-- Navbar -->
+    <nav class="bg-white shadow-sm sticky top-0 z-10">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between h-16">
+          <div class="flex">
+            <div class="flex-shrink-0 flex items-center">
+              <h1 class="text-xl font-bold text-indigo-600">AI Support Assistant</h1>
+            </div>
+            <div class="hidden sm:ml-6 sm:flex sm:space-x-8">
+              <a href="chat.html" class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">Chat</a>
+              <a href="history.html" class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">History</a>
+              <a href="companies.html" class="border-indigo-500 text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">Companies</a>
+            </div>
+          </div>
+          <div class="flex items-center">
+            <button onclick="logout()" class="text-sm font-medium text-gray-500 hover:text-gray-700">Logout</button>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Main content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div class="mb-8 flex flex-col md:flex-row md:items-center md:justify-between">
+        <div>
+          <h1 class="text-2xl font-bold text-gray-900">Companies</h1>
+          <p class="mt-1 text-sm text-gray-600">Manage company information and guidelines</p>
+        </div>
+        <div class="mt-4 md:mt-0">
+          <a href="add-company.html" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors duration-150 ease-in-out">
+            <i class="fas fa-plus mr-2"></i>
+            Add Company
+          </a>
+        </div>
+      </div>
+
+      <input type="file" id="guideline-upload" class="hidden" accept=".txt,.md,.pdf">
+
+      <!-- Company list -->
+      <div class="bg-white shadow overflow-hidden sm:rounded-md">
+        <ul id="company-list" class="divide-y divide-gray-200">
+          <li class="px-4 py-4 text-sm text-gray-500">Loading companies...</li>
+        </ul>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let activeUploadCompanyId = null;
+
+    document.addEventListener("DOMContentLoaded", async () => {
+      const companyList = document.getElementById("company-list");
+      const fileInput = document.getElementById("guideline-upload");
+
+      fileInput.addEventListener("change", async (e) => {
+        if (!e.target.files[0] || !activeUploadCompanyId) return;
+        const file = e.target.files[0];
+        const formData = new FormData();
+        formData.append("file", file);
+
+        try {
+          const res = await apiFetch(`/api/companies/${activeUploadCompanyId}/guidelines`, {
+            method: "POST",
+            body: formData
+          });
+          if (res.ok) {
+            // Note: removed blocking alert so polling starts instantly
+            loadCompanies();
+          } else {
+            const data = await res.json();
+            alert("Error: " + data.detail);
+          }
+        } catch (error) {
+          alert("Failed to upload guidelines.");
+        }
+        fileInput.value = ""; // Reset
+      });
+
+      let isPolling = false;
+      let pollInterval = null;
+
+      async function loadCompanies() {
+        try {
+          const res = await apiFetch("/api/companies/");
+          const companies = await res.json();
+          
+          if (companies.length === 0) {
+            companyList.innerHTML = `<li class="px-4 py-4 text-sm text-gray-500">No companies found. Create one!</li>`;
+            return;
+          }
+
+          companyList.innerHTML = companies.map(c => `
+            <li>
+              <div class="px-4 py-4 sm:px-6 hover:bg-gray-50 transition-colors duration-150">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center">
+                    <div class="flex-shrink-0 h-12 w-12 bg-indigo-100 rounded-full flex items-center justify-center">
+                      <i class="fas fa-building text-indigo-600 text-xl"></i>
+                    </div>
+                    <div class="ml-4">
+                      <div class="text-sm font-medium text-indigo-600">${c.name}</div>
+                      <div class="text-xs text-gray-500">Status: <span class="font-semibold ${
+                        c.guideline_status === 'Ready' ? 'text-green-600' : 
+                        (c.guideline_status === 'Processing' ? 'text-yellow-600 animate-pulse' : 'text-red-600')
+                      }">${c.guideline_status}</span></div>
+                    </div>
+                  </div>
+                  <div class="flex space-x-2">
+                    <button onclick="triggerUpload(${c.id})" class="inline-flex items-center px-3 py-1 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-700 bg-gray-100 hover:bg-gray-200 focus:outline-none">
+                      <i class="fas fa-file-upload mr-1"></i> Upload Guidelines
+                    </button>
+                  </div>
+                </div>
+                ${c.guideline_filename ? `
+                <div class="mt-2 sm:flex sm:justify-between">
+                  <div class="sm:flex">
+                    <div class="flex items-center text-sm text-gray-500">
+                      <i class="fas fa-file-alt flex-shrink-0 mr-1.5 text-gray-400"></i>
+                      <p>Active file: ${c.guideline_filename}</p>
+                    </div>
+                  </div>
+                </div>` : ''}
+              </div>
+            </li>
+          `).join('');
+
+          // Auto-poll if any company is processing
+          const hasProcessing = companies.some(c => c.guideline_status === 'Processing');
+          
+          if (hasProcessing && !isPolling) {
+             isPolling = true;
+             pollInterval = setInterval(async () => {
+                await loadCompanies(); // Refresh silently
+             }, 2000);
+          } else if (!hasProcessing && isPolling) {
+             clearInterval(pollInterval);
+             isPolling = false;
+          }
+
+        } catch (error) {
+          companyList.innerHTML = `<li class="px-4 py-4 text-sm text-red-500">Failed to load companies.</li>`;
+        }
+      }
+
+      window.triggerUpload = function(companyId) {
+        activeUploadCompanyId = companyId;
+        fileInput.click();
+      };
+
+      loadCompanies();
+    });
+  </script>
+</body>
+</html>

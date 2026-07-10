@@ -1,0 +1,15 @@
+fastapi[all]
+uvicorn
+sqlalchemy
+pydantic
+pydantic-settings
+python-jose[cryptography]
+bcrypt
+python-multipart
+langchain
+langchain-google-genai
+chromadb
+tenacity
+langchain-community
+pypdf
+langchain-chroma

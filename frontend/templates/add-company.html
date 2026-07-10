@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Support Assistant - Add Company</title>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <script src="/static/api.js" defer></script>
+</head>
+<body class="bg-gray-50">
+  <div class="min-h-screen flex flex-col">
+    <!-- Navbar -->
+    <nav class="bg-white shadow-sm sticky top-0 z-10">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between h-16">
+          <div class="flex">
+            <div class="flex-shrink-0 flex items-center">
+              <h1 class="text-xl font-bold text-indigo-600">AI Support Assistant</h1>
+            </div>
+            <div class="hidden sm:ml-6 sm:flex sm:space-x-8">
+              <a href="chat.html" class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">Chat</a>
+              <a href="history.html" class="border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">History</a>
+              <a href="companies.html" class="border-indigo-500 text-gray-900 inline-flex items-center px-1 pt-1 border-b-2 text-sm font-medium">Companies</a>
+            </div>
+          </div>
+          <div class="flex items-center">
+            <button onclick="logout()" class="text-sm font-medium text-gray-500 hover:text-gray-700">Logout</button>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Main content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <div class="mb-8">
+        <h1 class="text-2xl font-bold text-gray-900">Add New Company</h1>
+        <p class="mt-1 text-sm text-gray-600">Add a new company and upload its support guidelines</p>
+      </div>
+
+      <div class="bg-white shadow sm:rounded-lg">
+        <div class="px-4 py-5 sm:p-6">
+          <div id="error-message" class="hidden bg-red-100 text-red-700 p-3 rounded mb-4 text-sm"></div>
+          <form id="add-company-form" class="space-y-6">
+            <div>
+              <label for="company-name" class="block text-sm font-medium text-gray-700">Company Name</label>
+              <div class="mt-1">
+                <input type="text" id="company-name" required class="shadow-sm focus:ring-indigo-500 focus:border-indigo-500 block w-full sm:text-sm border-gray-300 rounded-md p-2 border" placeholder="Enter company name">
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-700">Guidelines File (.txt, .md, .pdf)</label>
+              <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md">
+                <div class="space-y-1 text-center">
+                  <i class="fas fa-file-alt mx-auto h-12 w-12 text-gray-400"></i>
+                  <div class="flex text-sm text-gray-600 justify-center">
+                    <label for="file-upload" class="relative cursor-pointer bg-white rounded-md font-medium text-indigo-600 hover:text-indigo-500 focus-within:outline-none">
+                      <span>Upload a file</span>
+                      <input id="file-upload" type="file" class="sr-only" accept=".txt,.md,.pdf">
+                    </label>
+                  </div>
+                  <p id="file-name" class="text-xs text-gray-500 mt-2">No file selected</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex justify-end space-x-3">
+              <a href="companies.html" class="inline-flex justify-center py-2 px-4 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50">Cancel</a>
+              <button type="submit" id="submit-btn" class="inline-flex justify-center py-2 px-4 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700">Add Company</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const fileUpload = document.getElementById("file-upload");
+      const fileName = document.getElementById("file-name");
+
+      fileUpload.addEventListener("change", (e) => {
+        if (e.target.files.length > 0) {
+          fileName.textContent = e.target.files[0].name;
+        } else {
+          fileName.textContent = "No file selected";
+        }
+      });
+
+      document.getElementById("add-company-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const errorDiv = document.getElementById("error-message");
+        const submitBtn = document.getElementById("submit-btn");
+        errorDiv.classList.add("hidden");
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Creating...";
+
+        try {
+          // 1. Create Company
+          const name = document.getElementById("company-name").value;
+          const res = await apiFetch("/api/companies/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name })
+          });
+
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.detail || "Failed to create company");
+          }
+
+          // 2. Upload file if exists
+          if (fileUpload.files.length > 0) {
+            submitBtn.textContent = "Uploading Guidelines...";
+            const formData = new FormData();
+            formData.append("file", fileUpload.files[0]);
+
+            const uploadRes = await apiFetch(`/api/companies/${data.id}/guidelines`, {
+              method: "POST",
+              body: formData
+            });
+
+            if (!uploadRes.ok) {
+               const errData = await uploadRes.json();
+               throw new Error(errData.detail || "Failed to upload guidelines");
+            }
+          }
+
+          window.location.href = "companies.html";
+        } catch (error) {
+          errorDiv.textContent = error.message;
+          errorDiv.classList.remove("hidden");
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Add Company";
+        }
+      });
+    });
+  </script>
+</body>
+</html>

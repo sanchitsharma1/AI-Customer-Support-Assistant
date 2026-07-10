@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+data/chroma_db/
+data/sql_app.db
+data/uploaded_docs/
+.venv/
+venv/
+env/
+logs/
+*.log
